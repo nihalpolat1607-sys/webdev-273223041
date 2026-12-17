@@ -1,4 +1,4 @@
-**Öğrenci / Okul No:** OKUL_NUMARAN
+**Öğrenci / Okul No:** 273223041
 ## 2026-12-18 — Session 1
 - Goal: Complete Exercise 2 SPEC and Slice 1 for Club Events and verify structural checks.
 - Updated SPEC.md with Club Events requirements, routes, and database conventions.
