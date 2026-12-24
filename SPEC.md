@@ -2,7 +2,7 @@
 1. Route (`routes/registrations.js`): reads the request, checks session/auth, and calls the service layer.
 ## Project option
 Club events.
-
+Mismatch: Some helper or route checks may duplicate light validation — kept for now to avoid breaking existing API tests.
 ## Goals
 - A signed-in member browses upcoming club events, sees how many free places remain, and signs up for or cancels a registration on an event with free places.
 - An organizer creates and edits club events with a capacity limit and views the list of members registered for an event.
