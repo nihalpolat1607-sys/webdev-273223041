@@ -10,6 +10,7 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use('/public', express.static('public'));
 
 app.use(
   session({
@@ -85,6 +86,10 @@ app.get('/events', requireAuth, async (_req, res) => {
 });
 
 app.use('/events', createRegistrationsRouter({ pool }));
+
+app.get('/registrations', requireAuth, (_req, res) => {
+  res.sendFile(`${__dirname}/public/registrations.html`);
+});
 
 if (require.main === module) {
   app.listen(PORT, () => {

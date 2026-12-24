@@ -1,0 +1,16 @@
+main {
+  max-width: 42rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+#registration-state {
+  padding: 1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+}
+
+#registration-state[data-state="error"] {
+  border-color: #b42318;
+  color: #b42318;
+}
