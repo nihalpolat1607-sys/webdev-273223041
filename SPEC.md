@@ -55,6 +55,14 @@ Plain HTML, CSS, and JavaScript served by Express with three main views: sign-in
 - [AC-10] After signing in with a seeded account, `/events` displays the seeded club events with their title, date, and free places count.
 - [AC-11] Deleting an event row from the database and reloading `/events` removes that event from the displayed list.
 
+## Architecture
+- HTTP: Express routes validate the signed-in session and authorized role, then call a service function rather than issuing SQL directly.
+- Domain: `services/` contains event listing, registration capacity checks, duplicate-registration checks, poster-model fallback behavior, and account linking rules.
+- Data: `db/` owns the PostgreSQL pool and migration/seed access; migrations add or change tables, and services use parameterized queries.
+- MCP: each project MCP tool authenticates the caller token, resolves the same signed-in account, and calls the corresponding domain service.
+- UI: plain HTML, CSS, and JavaScript call the API and render the returned event or registration state; authorization-sensitive roster data is never rendered for a regular member.
+- Request example: `POST /events/:id/registrations` passes the session user and event ID to the registration service, which checks the remaining capacity and existing registration before an INSERT, and returns 409 for duplicates or full events.
+
 ## Traceability
 | Criterion | Test |
 | --- | --- |

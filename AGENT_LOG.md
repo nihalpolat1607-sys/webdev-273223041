@@ -5,3 +5,11 @@
 - Updated AGENTS.md with project commands, conventions, always-ask rules, and The MCP server calling through services/.
 - Updated USAGE.md with session usage tracking and /stats token reporting.
 - Verified /events protection and ran node checks/ex2.mjs.
+
+## 2026-12-24 — Exercise 3 starter
+- Plan: Build one complete vertical slice through the migration, domain service, HTTP route, test suite, model integration, and MCP server.
+- Review outcome: Keep model provider calls outside the HTTP layer, reuse service functions from both REST and MCP entry points, and use a test double for provider requests.
+- Acceptance criteria to implement and test: AC-1 through AC-8, with AC-9 through AC-11 preserved from the earlier slice.
+- Architecture added to SPEC.md: HTTP routes call services, services enforce capacity and authorization rules, db owns database access, and MCP tools resolve the caller before invoking the same services.
+- Model behavior to implement: one timeout-bounded provider call for poster analysis, a clear manual-entry fallback on missing configuration or provider errors, and tests that never call the real provider.
+- Verification: `checks/ex3.mjs` is the Exercise 3 structural check and must pass after the feature is implemented; `mcp-server/` is intentionally left unchanged for this starter step.
