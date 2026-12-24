@@ -34,4 +34,16 @@ async function registerForEvent(pool, eventId, userId) {
   return { eventId, userId };
 }
 
-module.exports = { registerForEvent };
+async function listEventRegistrations(pool, eventId) {
+  const result = await pool.query(
+    `SELECT u.id, u.email
+     FROM registrations r
+     JOIN users u ON u.id = r.user_id
+     WHERE r.event_id = $1
+     ORDER BY u.email ASC`,
+    [eventId]
+  );
+  return result.rows;
+}
+
+module.exports = { registerForEvent, listEventRegistrations };

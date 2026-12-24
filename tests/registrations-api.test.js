@@ -9,7 +9,10 @@ async function startApi(registerForEventService) {
   app.use((req, _res, next) => {
     if (req.header('x-test-user')) {
       req.session = {
-        user: { id: Number(req.header('x-test-user')) },
+        user: {
+          id: Number(req.header('x-test-user')),
+          role: req.header('x-test-role') || 'member',
+        },
       };
     }
     next();
@@ -19,6 +22,9 @@ async function startApi(registerForEventService) {
     createRegistrationsRouter({
       pool: {},
       registerForEventService,
+      listEventRegistrationsService: async () => [
+        { id: 34, email: 'member@club.local' },
+      ],
     })
   );
 
@@ -85,6 +91,54 @@ test('POST /events/:eventId/registrations requires authentication', async () => 
     });
 
     assert.equal(response.status, 401);
+  } finally {
+    await api.close();
+  }
+});
+
+test('POST /events/:eventId/registrations returns 403 for an unauthorized role', async () => {
+  const api = await startApi(async () => ({ eventId: 12, userId: 34 }));
+
+  try {
+    const response = await fetch(`${api.baseUrl}/events/12/registrations`, {
+      method: 'POST',
+      headers: {
+        'x-test-user': '34',
+        'x-test-role': 'guest',
+      },
+    });
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'Forbidden' });
+  } finally {
+    await api.close();
+  }
+});
+
+test('GET /events/:eventId/registrations requires authentication', async () => {
+  const api = await startApi(async () => ({ eventId: 12, userId: 34 }));
+
+  try {
+    const response = await fetch(`${api.baseUrl}/events/12/registrations`);
+    assert.equal(response.status, 401);
+  } finally {
+    await api.close();
+  }
+});
+
+test('GET /events/:eventId/registrations returns 403 for a member', async () => {
+  const api = await startApi(async () => ({ eventId: 12, userId: 34 }));
+
+  try {
+    const response = await fetch(`${api.baseUrl}/events/12/registrations`, {
+      headers: {
+        'x-test-user': '34',
+        'x-test-role': 'member',
+      },
+    });
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'Organizer role required' });
   } finally {
     await api.close();
   }

@@ -1,6 +1,6 @@
 const express = require('express');
 
-const { registerForEvent } = require('../services/registrations');
+const { registerForEvent, listEventRegistrations } = require('../services/registrations');
 
 function requireAuth(req, res, next) {
   if (!req.session || !req.session.user) {
@@ -9,10 +9,42 @@ function requireAuth(req, res, next) {
   return next();
 }
 
-function createRegistrationsRouter({ pool, registerForEventService = registerForEvent } = {}) {
+function requireRegistrationRole(req, res, next) {
+  if (!['member', 'organizer'].includes(req.session.user.role)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  return next();
+}
+
+function requireOrganizer(req, res, next) {
+  if (req.session.user.role !== 'organizer') {
+    return res.status(403).json({ error: 'Organizer role required' });
+  }
+  return next();
+}
+
+function createRegistrationsRouter({
+  pool,
+  registerForEventService = registerForEvent,
+  listEventRegistrationsService = listEventRegistrations,
+} = {}) {
   const router = express.Router();
 
-  router.post('/:eventId/registrations', requireAuth, async (req, res) => {
+  router.get('/:eventId/registrations', requireAuth, requireOrganizer, async (req, res) => {
+    const eventId = Number(req.params.eventId);
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    try {
+      const registrations = await listEventRegistrationsService(pool, eventId);
+      return res.status(200).json({ registrations });
+    } catch (_error) {
+      return res.status(500).json({ error: 'Database error' });
+    }
+  });
+
+  router.post('/:eventId/registrations', requireAuth, requireRegistrationRole, async (req, res) => {
     const eventId = Number(req.params.eventId);
     if (!Number.isInteger(eventId) || eventId <= 0) {
       return res.status(404).json({ error: 'Event not found' });
