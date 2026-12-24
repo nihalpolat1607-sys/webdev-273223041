@@ -1,5 +1,5 @@
 # Club Events · Student Club Hub
-
+1. Route (`routes/registrations.js`): reads the request, checks session/auth, and calls the service layer.
 ## Project option
 Club events.
 
