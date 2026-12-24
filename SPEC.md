@@ -62,6 +62,11 @@ Plain HTML, CSS, and JavaScript served by Express with three main views: sign-in
 - MCP: each project MCP tool authenticates the caller token, resolves the same signed-in account, and calls the corresponding domain service.
 - UI: plain HTML, CSS, and JavaScript call the API and render the returned event or registration state; authorization-sensitive roster data is never rendered for a regular member.
 - Request example: `POST /events/:id/registrations` passes the session user and event ID to the registration service, which checks the remaining capacity and existing registration before an INSERT, and returns 409 for duplicates or full events.
+1. Route (`routes/registrations.js`): reads the request, checks session/auth, and calls the service layer.
+2. Service (`services/registrations.js`): holds capacity/duplicate checks and authorization rules.
+3. Database (`migrations/...` / DB layer): runs parameterized queries and enforces uniqueness/constraints.
+4. Browser REST call & state (`public/registrations-ui.js`): sends the `fetch` request and updates loading, empty, error, and list state.
+5. View (`public/registrations.html` / `public/registrations-ui.js`): renders the current state.
 
 ## Traceability
 | Criterion | Test |
