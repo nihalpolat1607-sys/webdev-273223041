@@ -3,6 +3,7 @@ const express = require('express');
 const session = require('express-session');
 const bcrypt = require('bcrypt');
 const pool = require('./db/pool');
+const { createRegistrationsRouter } = require('./routes/registrations');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -82,6 +83,8 @@ app.get('/events', requireAuth, async (_req, res) => {
     return res.status(500).json({ error: 'Database error' });
   }
 });
+
+app.use('/events', createRegistrationsRouter({ pool }));
 
 if (require.main === module) {
   app.listen(PORT, () => {
