@@ -66,8 +66,17 @@ Plain HTML, CSS, and JavaScript served by Express with three main views: sign-in
 ## Traceability
 | Criterion | Test |
 | --- | --- |
-| AC-1 | (from Exercise 3) |
-| AC-9 | checks/ex2.mjs & Slice 1 check |
+| AC-1 | tests/registrations-api.test.js |
+| AC-2 | tests/registrations.test.js |
+| AC-3 | tests/registrations-api.test.js |
+| AC-4 | tests/registrations-api.test.js |
+| AC-5 | tests/account-linking.test.js |
+| AC-6 | tests/poster.test.js |
+| AC-7 | tests/registrations-api.test.js |
+| AC-8 | tests/registrations.test.js |
+| AC-9 | tests/registrations-ui.test.js |
+| AC-10 | tests/registrations-ui.test.js |
+| AC-11 | checks/ex2.mjs & Slice 1 check |
 
 ## Spec vs result
 Passed: Unauthenticated request to `/events` is blocked, and initial repository checks run cleanly.

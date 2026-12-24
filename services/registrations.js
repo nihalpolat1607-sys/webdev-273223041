@@ -25,9 +25,20 @@ async function registerForEvent(pool, eventId, userId) {
     throw eventFullError();
   }
 
+  const existing = await pool.query(
+    'SELECT 1 FROM registrations WHERE event_id = $1 AND user_id = $2',
+    [eventId, userId]
+  );
+  if (existing.rows.length > 0) {
+    const error = new Error('Already registered');
+    error.code = 'ALREADY_REGISTERED';
+    throw error;
+  }
+
   await pool.query(
     `INSERT INTO registrations (event_id, user_id)
-     VALUES ($1, $2)`,
+     VALUES ($1, $2)
+     ON CONFLICT (event_id, user_id) DO NOTHING`,
     [eventId, userId]
   );
 
@@ -46,4 +57,29 @@ async function listEventRegistrations(pool, eventId) {
   return result.rows;
 }
 
-module.exports = { registerForEvent, listEventRegistrations };
+async function cancelRegistration(pool, eventId, userId) {
+  const result = await pool.query(
+    'DELETE FROM registrations WHERE event_id = $1 AND user_id = $2',
+    [eventId, userId]
+  );
+  return { eventId, userId, cancelled: result.rowCount > 0 };
+}
+
+async function listMyRegistrations(pool, userId) {
+  const result = await pool.query(
+    `SELECT e.id, e.title, e.starts_at, e.capacity
+     FROM registrations r
+     JOIN events e ON e.id = r.event_id
+     WHERE r.user_id = $1
+     ORDER BY e.starts_at ASC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+module.exports = {
+  registerForEvent,
+  listEventRegistrations,
+  cancelRegistration,
+  listMyRegistrations,
+};

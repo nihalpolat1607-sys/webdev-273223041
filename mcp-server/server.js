@@ -1,6 +1,13 @@
 const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const pool = require('../db/pool');
+const { listUpcomingEvents } = require('../services/events');
+const {
+  registerForEvent,
+  listMyRegistrations,
+} = require('../services/registrations');
 
 // Read lectures once when the server starts
 const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
@@ -12,6 +19,36 @@ function textResult(id, text, isError) {
 
 // The tools this server offers. The description is what the model reads to choose.
 const tools = [
+  {
+    name: 'upcoming_events',
+    description: 'Lists upcoming club events together with remaining free spots for the signed-in user.',
+    inputSchema: {
+      type: 'object',
+      properties: { token: { type: 'string', description: 'MCP session token' } },
+      required: ['token'],
+    },
+  },
+  {
+    name: 'my_registrations',
+    description: 'Lists club events registered for by the token owner.',
+    inputSchema: {
+      type: 'object',
+      properties: { token: { type: 'string', description: 'MCP session token' } },
+      required: ['token'],
+    },
+  },
+  {
+    name: 'register_event',
+    description: 'Registers the signed-in member for an event and refuses full events.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        token: { type: 'string', description: 'MCP session token' },
+        eventId: { type: 'integer', description: 'Club event ID' },
+      },
+      required: ['token', 'eventId'],
+    },
+  },
   {
     name: 'find_lecture',
     description: 'Return the title and topics of one course lecture by its number, 1 to 12. Use it when asked what a lecture covers.',
@@ -34,7 +71,7 @@ function send(reply) {
 }
 
 // Decide what to answer. Return the reply, or null to answer nothing.
-function handle(msg) {
+async function handle(msg) {
   if (msg.method === 'initialize') {
     return {
       jsonrpc: '2.0',
@@ -58,6 +95,47 @@ function handle(msg) {
   if (msg.method === 'tools/call') {
     const name = msg.params.name;
     const args = msg.params.arguments || {};
+    const callerToken = process.env.MCP_TOKEN;
+
+    function requireCaller() {
+      if (!callerToken || args.token !== callerToken) {
+        return null;
+      }
+      const userId = Number(args.userId || process.env.MCP_USER_ID);
+      return Number.isInteger(userId) && userId > 0 ? { id: userId } : null;
+    }
+
+    const caller = requireCaller();
+    if (name === 'upcoming_events' || name === 'my_registrations' || name === 'register_event') {
+      if (!caller) {
+        return textResult(msg.id, 'Authentication required', true);
+      }
+    }
+
+    if (name === 'upcoming_events') {
+      const events = await listUpcomingEvents(pool);
+      return textResult(msg.id, JSON.stringify(events), false);
+    }
+
+    if (name === 'my_registrations') {
+      const registrations = await listMyRegistrations(pool, caller.id);
+      return textResult(msg.id, JSON.stringify(registrations), false);
+    }
+
+    if (name === 'register_event') {
+      try {
+        const registration = await registerForEvent(pool, args.eventId, caller.id);
+        return textResult(msg.id, JSON.stringify(registration), false);
+      } catch (error) {
+        if (error.code === 'EVENT_FULL') {
+          return textResult(msg.id, 'This event is full', true);
+        }
+        if (error.code === 'ALREADY_REGISTERED') {
+          return textResult(msg.id, 'Already registered for this event', true);
+        }
+        return textResult(msg.id, error.message || 'Registration failed', true);
+      }
+    }
 
     if (name === 'find_lecture') {
       const lecture = lectures.find((l) => l.number === args.number);
@@ -86,8 +164,8 @@ function handle(msg) {
 
 const lines = readline.createInterface({ input: process.stdin });
 
-lines.on('line', (line) => {
+lines.on('line', async (line) => {
   console.error('got: ' + line);
-  const reply = handle(JSON.parse(line));
+  const reply = await handle(JSON.parse(line));
   if (reply) send(reply);
 });

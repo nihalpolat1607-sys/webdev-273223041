@@ -126,6 +126,32 @@ test('GET /events/:eventId/registrations requires authentication', async () => {
   }
 });
 
+test('AC-3 organizer roster is returned and member roster is forbidden', async () => {
+  const api = await startApi(async () => [
+    { id: 34, email: 'member@club.local' },
+  ]);
+
+  try {
+    const memberResponse = await fetch(`${api.baseUrl}/events/12/registrations`, {
+      headers: {
+        'x-test-user': '34',
+        'x-test-role': 'member',
+      },
+    });
+    assert.equal(memberResponse.status, 403);
+
+    const organizerResponse = await fetch(`${api.baseUrl}/events/12/registrations`, {
+      headers: {
+        'x-test-user': '7',
+        'x-test-role': 'organizer',
+      },
+    });
+    assert.equal(organizerResponse.status, 200);
+  } finally {
+    await api.close();
+  }
+});
+
 test('GET /events/:eventId/registrations returns 403 for a member', async () => {
   const api = await startApi(async () => ({ eventId: 12, userId: 34 }));
 
