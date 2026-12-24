@@ -1,7 +1,26 @@
 require('dotenv').config();
+
+const REQUIRED_ENV_VARS = ['DATABASE_URL', 'SESSION_SECRET'];
+
+function validateEnvironment() {
+  const missing = REQUIRED_ENV_VARS.filter(
+    (name) => !process.env[name] || !process.env[name].trim()
+  );
+
+  if (missing.length > 0) {
+    console.error(`Missing required environment variables: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+}
+
+if (require.main === module) {
+  validateEnvironment();
+}
+
 const express = require('express');
 const session = require('express-session');
 const bcrypt = require('bcrypt');
+const { STATUS_CODES } = require('node:http');
 const pool = require('./db/pool');
 const { createRegistrationsRouter } = require('./routes/registrations');
 
@@ -28,11 +47,21 @@ function requireAuth(req, res, next) {
   return next();
 }
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
+app.get('/health', async (_req, res) => {
+  if (!process.env.DATABASE_URL) {
+    return res.json({ status: 'ok' });
+  }
+
+  try {
+    await pool.query('SELECT 1');
+    return res.json({ status: 'ok' });
+  } catch (_error) {
+    console.error('Health check database query failed');
+    return res.status(503).json({ status: 'unhealthy' });
+  }
 });
 
-app.post('/auth/login', async (req, res) => {
+app.post('/auth/login', async (req, res, next) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
@@ -57,8 +86,8 @@ app.post('/auth/login', async (req, res) => {
 
     req.session.user = { id: user.id, email: user.email, role: user.role };
     return res.json({ user: req.session.user });
-  } catch (err) {
-    return res.status(500).json({ error: 'Database error' });
+  } catch (error) {
+    return next(error);
   }
 });
 
@@ -71,7 +100,7 @@ app.post('/auth/logout', (req, res) => {
   });
 });
 
-app.get('/events', requireAuth, async (_req, res) => {
+app.get('/events', requireAuth, async (_req, res, next) => {
   try {
     const result = await pool.query(
       `SELECT id, title, description, starts_at, capacity
@@ -80,8 +109,8 @@ app.get('/events', requireAuth, async (_req, res) => {
        ORDER BY starts_at ASC`
     );
     return res.json({ events: result.rows });
-  } catch (err) {
-    return res.status(500).json({ error: 'Database error' });
+  } catch (error) {
+    return next(error);
   }
 });
 
@@ -89,6 +118,33 @@ app.use('/events', createRegistrationsRouter({ pool }));
 
 app.get('/registrations', requireAuth, (_req, res) => {
   res.sendFile(`${__dirname}/public/registrations.html`);
+});
+
+app.use((req, _res, next) => {
+  const error = new Error(`Cannot ${req.method} ${req.originalUrl}`);
+  error.status = 404;
+  next(error);
+});
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  const status =
+    Number.isInteger(error.status) && error.status >= 400 && error.status < 600
+      ? error.status
+      : 500;
+  const response = { error: STATUS_CODES[status] || 'Internal Server Error' };
+
+  console.error(error);
+
+  if (process.env.NODE_ENV !== 'production') {
+    response.message = error.message;
+    response.stack = error.stack;
+  }
+
+  return res.status(status).json(response);
 });
 
 if (require.main === module) {
